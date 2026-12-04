@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, collectionGroup, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { normalizeGameTags } from "../utils/gameTags";
+import { filterStatisticsPlays, getStatisticsYears } from "../utils/statisticsPeriod";
 
 function trimId(value) {
   return String(value || "").trim();
@@ -12,6 +13,7 @@ function isRecord(value) {
 }
 
 function toMillis(value) {
+  if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (isRecord(value) && typeof value.toMillis === "function") {
     const millis = value.toMillis();
@@ -78,7 +80,7 @@ function getPlayDedupKey(play) {
   return groupId && playId ? `${groupId}:${playId}` : "";
 }
 
-export function useUserAnalytics(userId) {
+export function useUserAnalytics(userId, period = "all") {
   const [groupsState, setGroupsState] = useState({
     scopeUserId: "",
     ids: [],
@@ -164,7 +166,7 @@ export function useUserAnalytics(userId) {
           const isReadyAfterThis = pending.size === 1;
 
           setPlaysState((prev) => {
-            const next = new Map(prev.byGroup);
+            const next = prev.scopeKey === playsScopeKey ? new Map(prev.byGroup) : new Map();
             next.set(groupId, nextRows);
             return {
               scopeKey: playsScopeKey,
@@ -180,7 +182,7 @@ export function useUserAnalytics(userId) {
           const isReadyAfterThis = pending.size === 1;
 
           setPlaysState((prev) => {
-            const next = new Map(prev.byGroup);
+            const next = prev.scopeKey === playsScopeKey ? new Map(prev.byGroup) : new Map();
             next.set(groupId, []);
             return {
               scopeKey: playsScopeKey,
@@ -345,28 +347,7 @@ export function useUserAnalytics(userId) {
   }, [guestPlaysState.rows, guestPlaysState.scopeUserId, userId]);
   const gamesById = gamesState.byId;
 
-  const analytics = useMemo(() => {
-    if (!userId) {
-      return {
-        totalSessions: 0,
-        lastPlayedAt: null,
-        totalUniqueGames: 0,
-        mostPlayedGame: null,
-        playedGames: [],
-        rankedSessions: 0,
-        wins: 0,
-        winRate: 0,
-        podiumRate: 0,
-        medals: { gold: 0, silver: 0, bronze: 0 },
-        coopSessions: 0,
-        coopWins: 0,
-        coopLosses: 0,
-        gameTypes: [],
-        favoriteType: null,
-        ratedGames: [],
-      };
-    }
-
+  const allPlays = useMemo(() => {
     const dedupedPlays = new Map();
 
     for (const rows of activePlaysByGroup.values()) {
@@ -385,9 +366,14 @@ export function useUserAnalytics(userId) {
       }
     }
 
-    const allPlays = [...dedupedPlays.values()];
+    return [...dedupedPlays.values()];
+  }, [activeGuestPlays, activePlaysByGroup]);
 
-    const sessionCount = allPlays.length;
+  const years = useMemo(() => getStatisticsYears(allPlays), [allPlays]);
+
+  const analytics = useMemo(() => {
+    const plays = filterStatisticsPlays(allPlays, period);
+    const sessionCount = plays.length;
     let lastPlayedAt = null;
 
     const playedGameCounts = new Map();
@@ -405,7 +391,7 @@ export function useUserAnalytics(userId) {
 
     const tagSessionCounts = new Map();
 
-    for (const play of allPlays) {
+    for (const play of plays) {
       const playedAt = toMillis(play?.playedAt);
       if (Number.isFinite(playedAt)) {
         lastPlayedAt = lastPlayedAt == null ? playedAt : Math.max(lastPlayedAt, playedAt);
@@ -507,7 +493,7 @@ export function useUserAnalytics(userId) {
       favoriteType,
       ratedGames,
     };
-  }, [activeCollectionGameIds, activeGuestPlays, activePlaysByGroup, activeRatingsByGameId, gamesById, userId]);
+  }, [activeCollectionGameIds, activeRatingsByGameId, allPlays, gamesById, period, userId]);
 
   const groupsLoading = !!userId && (!groupsState.ready || groupsState.scopeUserId !== userId);
   const playsLoading =
@@ -520,5 +506,5 @@ export function useUserAnalytics(userId) {
   const gamesLoading = !gamesState.ready;
   const loading = !!userId && (groupsLoading || playsLoading || guestPlaysLoading || gamesLoading || ratingsLoading || collectionLoading);
 
-  return { analytics, loading };
+  return { analytics, loading, years };
 }

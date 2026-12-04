@@ -3703,10 +3703,14 @@ export default function App() {
                     )}
                     statisticsNode={(
                       <GroupStatisticsPanel
+                        key={currentGroupId}
                         sessionHistory={normalizedSessionHistory}
                         games={games}
                         participantSummaryById={participantSummaryById}
                         currentUserId={user?.uid}
+                        loading={sessionHistoryLoading}
+                        error={sessionHistoryError}
+                        onRetry={retrySessionHistory}
                       />
                     )}
                     canEditNewness={user?.uid === currentGroup?.ownerId}

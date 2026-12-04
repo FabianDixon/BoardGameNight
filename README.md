@@ -29,6 +29,8 @@ A lightweight web app to help friends organize board game nights:
 - Materialized group collection (union of members’ collections)
 - Group settings (weights overrides)
 - Search group history for played games and their past sessions
+- View personal and group statistics for all time or any year with recorded sessions
+- Yearly statistics use the local date of each session; undated sessions appear only in all-time statistics. Personal rated games show current collection ratings in the all-time view.
 
 ### Navigation
 - Library, My Collection, and Groups remain in the mobile bottom navigation

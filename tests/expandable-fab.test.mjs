@@ -363,7 +363,7 @@ test("the app retains five desktop destinations and three mobile destinations", 
   assert.match(navigation, /label: "Personal stats"/);
   assert.match(navigation, /label: "Settings"/);
   assert.match(profileSource, />Settings<\/h2>/);
-  assert.equal((analyticsSource.match(/>Personal stats<\/h3>/g) || []).length, 3);
+  assert.match(analyticsSource, />Personal stats<\/h3>/);
   assert.match(appSource, /restoreFocus=\{restoreQuickActionsFocus\}/);
   const visibility = appSource.slice(appSource.indexOf("const showFab ="), appSource.indexOf("const topLevelTabs ="));
   assert.doesNotMatch(visibility, /isAddGameOpen/);

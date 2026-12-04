@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { filterStatisticsPlays, getStatisticsYears } from "../utils/statisticsPeriod";
+import StatisticsPeriodSelect from "./StatisticsPeriodSelect";
 
 function truncateUserId(userId) {
   const value = String(userId || "").trim();
@@ -26,7 +28,16 @@ export default function GroupStatisticsPanel({
   games = [],
   participantSummaryById = {},
   currentUserId,
+  loading = false,
+  error = null,
+  onRetry,
 }) {
+  const [period, setPeriod] = useState("all");
+  const years = useMemo(() => getStatisticsYears(sessionHistory), [sessionHistory]);
+  const filteredHistory = useMemo(
+    () => filterStatisticsPlays(sessionHistory, period),
+    [sessionHistory, period],
+  );
   const gameTitleById = useMemo(() => {
     const map = new Map();
     for (const game of games || []) {
@@ -38,7 +49,7 @@ export default function GroupStatisticsPanel({
   }, [games]);
 
   const stats = useMemo(() => {
-    const rows = Array.isArray(sessionHistory) ? sessionHistory : [];
+    const rows = filteredHistory;
     const totalSessions = rows.length;
 
     const playedGameCounts = new Map();
@@ -55,7 +66,7 @@ export default function GroupStatisticsPanel({
     let coopLosses = 0;
 
     for (const play of rows) {
-      const playedAt = Number(play?.playedAt);
+      const playedAt = play?.playedAt == null ? NaN : Number(play.playedAt);
       if (Number.isFinite(playedAt)) {
         mostRecentSessionAt = mostRecentSessionAt == null
           ? playedAt
@@ -240,15 +251,20 @@ export default function GroupStatisticsPanel({
       medalTable,
       personalStats,
     };
-  }, [sessionHistory, gameTitleById, participantSummaryById, currentUserId]);
+  }, [filteredHistory, gameTitleById, participantSummaryById, currentUserId]);
 
-  if (!stats.totalSessions) {
+  if (loading || error) {
     return (
       <div className="ui-surface p-5 md:p-6">
-        <h3 className="text-xl md:text-2xl font-semibold text-white">Statistics</h3>
-        <p className="text-sm text-neutral-400 mt-2">
-          No session history yet. Complete sessions to start generating group statistics.
-        </p>
+        <h3 className="text-xl md:text-2xl font-semibold text-white">Group statistics</h3>
+        {loading ? (
+          <p role="status" className="text-sm text-neutral-400 mt-2">Loading session history...</p>
+        ) : (
+          <div role="alert" className="text-sm text-neutral-400 mt-2">
+            <p>Could not load session history.</p>
+            {onRetry && <button type="button" className="ui-btn-secondary mt-2" onClick={onRetry}>Retry</button>}
+          </div>
+        )}
       </div>
     );
   }
@@ -258,10 +274,21 @@ export default function GroupStatisticsPanel({
       <div className="ui-surface p-5 md:p-6 space-y-2">
         <h3 className="text-2xl md:text-3xl font-bold text-white">Group statistics</h3>
         <p className="text-sm text-neutral-400">
-          First-pass analytics from recorded group sessions.
+          Statistics from recorded group sessions.
         </p>
+        <StatisticsPeriodSelect period={period} years={years} onChange={setPeriod} />
       </div>
 
+      {!stats.totalSessions ? (
+        <div className="ui-surface p-4 md:p-5">
+          <p className="text-sm text-neutral-400">
+            {period === "all"
+              ? "No session history yet. Complete sessions to start generating group statistics."
+              : `No recorded sessions in ${period}.`}
+          </p>
+        </div>
+      ) : (
+      <>
       <div className="ui-surface p-4 md:p-5 space-y-3">
         <h4 className="text-lg font-semibold text-white">Overview</h4>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -409,6 +436,8 @@ export default function GroupStatisticsPanel({
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
